@@ -83,6 +83,8 @@ test('invalid inputs fail before a library is opened', () => {
   }
   assert.throws(() => validate('read_photos',{ids:['same','same']}));
   assert.throws(() => validate('read_image',{id:'x',max_size:2000}));
+  assert.throws(() => validate('read_image',{id:'x',approval:'Always allow in every chat'}));
+  assert.throws(() => validate('reset_preview_approvals',{always:true}));
   assert.throws(() => validate('read_image',{}));
   assert.throws(() => validate('delete_photos',{}));
 });
@@ -146,7 +148,8 @@ test('MCP discovery and metadata work without elicitation, but previews fail clo
     ['tools/call',{name:'read_image',arguments:{id:id(1)}}]
   ].map(([method,params],i) => JSON.stringify({jsonrpc:'2.0',id:i+1,method,params}));
   messages.unshift('not json', JSON.stringify({jsonrpc:'2.0',method:'tools/call',params:{name:'count_photos'}}));
-  const output = execFileSync(command,args,{cwd:plugin,env:{...process.env,PHOTOS_LIBRARY_PATH:root},
+  const output = execFileSync(command,args,{cwd:plugin,
+    env:{...process.env,PHOTOS_LIBRARY_PATH:root,HOME:root,USERPROFILE:root,LOCALAPPDATA:root},
     encoding:'utf8', input:messages.join('\n')+'\n'}).trim().split('\n').map(line => JSON.parse(line))
     .sort((a,b) => (a.id ?? 0) - (b.id ?? 0));
   assert.equal(output.length,messages.length-1);
@@ -154,6 +157,7 @@ test('MCP discovery and metadata work without elicitation, but previews fail clo
   assert.equal(output[1].result.protocolVersion,'2025-11-25');
   assert.equal(output[2].result.resultType,'complete');
   assert.equal(output[3].result.ttlMs,300000);
+  assert.ok(output[3].result.tools.some(tool => tool.name === 'reset_preview_approvals'));
   assert.equal(output[4].result.structuredContent.status,'readable');
   assert.equal(output[5].result.structuredContent.photos[0].id,id(3));
   assert.equal(output[6].result.isError,true);

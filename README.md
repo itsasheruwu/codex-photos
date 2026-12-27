@@ -8,9 +8,9 @@ That search finds photos taken in November that are marked as favorites today. Y
 
 ## Demo
 
-Watch Codex find a November favorite and ask before showing it in chat.
+Watch Codex find a November favorite. You can [approve previews](#preview-approvals) once, for this chat or for every chat.
 
-https://github.com/user-attachments/assets/91561f46-2f58-4171-95c5-cc5eac306c6d
+https://github.com/user-attachments/assets/9b3f32ab-06b2-438e-96ee-a1fc3a142ca5
 
 *Animated macOS demo with sample data. The confirmation prompt may look different in your version of Codex.*
 
@@ -51,13 +51,25 @@ Windows searches local files in Pictures. A compatible Microsoft Photos catalog 
 
 The plugin runs locally. **Results returned to Codex become part of the conversation**, including filenames, captions and any previews you request. For a total without individual details, ask for a count.
 
-Before Photos shares a preview, Codex shows a confirmation with the filename and any available capture date, dimensions and favorite status. Accept to share one resized image. Declining, canceling or letting the prompt expire shares no image.
-
-Leave **Always allow previews in this chat** unchecked to review each image. Checking it lets Photos remember your choice for this chat until its server restarts. Without a chat ID, Photos only offers one-time approval. Clients without MCP confirmation forms can still search and count, but cannot request previews. Codex may also ask for tool approval according to your settings.
-
 - Search and album queries return metadata.
 - The plugin can’t change or delete your photos. It makes no cloud download requests, so an item may appear in search even when no preview is available.
 - On macOS, direct SQLite access is optional. Only set `PHOTOS_LIBRARY_PATH` if you want to read a specific accessible `.photoslibrary` package instead of using PhotoKit. This mode skips previews when it can’t verify the current edit.
+
+### Preview approvals
+
+When you request a preview, Photos shows the filename and any available capture date, dimensions and favorite status. Choose how long Photos should remember your approval.
+
+| Choice | What happens |
+| --- | --- |
+| **Allow once** (default) | Share this resized image. Photos asks again next time. |
+| **Always allow in this chat** | Skip the preview prompt in this conversation until the plugin server restarts. Other chats still ask. |
+| **Always allow in every chat** | Skip the preview prompt in all chats using this computer’s user account, even after a restart. This stays on until you reset it. |
+
+To restore the default, tell Codex **“Reset my Photos preview approvals.”** This clears both remembered choices and invalidates pending prompts. It does not remove images already shared in chats.
+
+Declining, canceling or letting a prompt expire shares no image. Without a chat ID, Photos only offers one-time approval. Clients without MCP confirmation forms can search and count but cannot request previews. Codex may separately ask for permission to run a tool.
+
+The plugin stores the every-chat preference and a reset identifier in local app data. It saves no chat IDs or photo details there. Reset approvals before uninstalling if you want to start fresh on reinstall.
 
 <details>
 <summary>Tools and development</summary>
@@ -72,6 +84,7 @@ The local [MCP server](plugins/photos/src/server.mjs) communicates over standard
 | `search_photos` | Filter photos and videos and return their IDs. |
 | `read_photos` | Look up metadata and album membership for selected IDs. |
 | `read_image` | Return a single JPEG preview by ID. |
+| `reset_preview_approvals` | Clear saved preview approvals for all chats without opening the library. |
 | `count_photos` | Count matches overall or by day, month or year. |
 
 Run `npm test` with synthetic libraries after building the helper on macOS. [GitHub Actions](.github/workflows/test.yml) runs the tests on macOS and Windows, including a Windows-only PowerShell preview test. After installation, `npm run check` verifies tool discovery without reading your library.

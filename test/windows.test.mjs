@@ -4,7 +4,6 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { previewConsent } from '../plugins/photos/src/consent.mjs';
 import { clearSnapshot } from '../plugins/photos/src/library.mjs';
 import { openWindows, windowsPreview } from '../plugins/photos/src/windows.mjs';
 
@@ -78,13 +77,21 @@ test('Windows directory fallback uses stable IDs and revalidates files before pr
 });
 
 test('Windows PowerShell scans and decodes a real test image', { skip: process.platform !== 'win32' }, async t => {
-  const previous = process.env.PHOTOS_PICTURES_DIR;
   const root = temp(t, process.cwd());
-  process.env.PHOTOS_PICTURES_DIR = root;
-  t.after(() => {
-    if (previous === undefined) delete process.env.PHOTOS_PICTURES_DIR;
-    else process.env.PHOTOS_PICTURES_DIR = previous;
-  });
+  const home = temp(t);
+  // Isolate the Photos catalog and saved approvals before importing the gate.
+  for (const [key,value] of Object.entries({
+    PHOTOS_PICTURES_DIR:root, HOME:home, USERPROFILE:home, LOCALAPPDATA:home
+  })) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+  const { previewConsent } = await import('../plugins/photos/src/consent.mjs');
+  t.after(clearSnapshot);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
   const file = join(root, "test é [1] ' $(1).png");
   writeFileSync(file, png);
@@ -97,14 +104,6 @@ test('Windows PowerShell scans and decodes a real test image', { skip: process.p
   const jpeg = windowsPreview(file, 256);
   assert.equal(jpeg.readUInt16BE(0), 0xffd8);
   assert.equal(jpeg.readUInt16BE(jpeg.length - 2), 0xffd9);
-  // Keep all consent calls on the fixture, including catalog discovery.
-  const local = process.env.LOCALAPPDATA;
-  process.env.LOCALAPPDATA = root;
-  t.after(() => {
-    clearSnapshot();
-    if (local === undefined) delete process.env.LOCALAPPDATA;
-    else process.env.LOCALAPPDATA = local;
-  });
   const gate = previewConsent(() => assert.fail('unexpected legacy prompt'));
   const params = {arguments:{id:rows[0].id,max_size:256},_meta:{
     threadId:'sample-chat', 'io.modelcontextprotocol/protocolVersion':'2026-07-28',
@@ -112,13 +111,26 @@ test('Windows PowerShell scans and decodes a real test image', { skip: process.p
   }};
   const first = await gate.read(1,params);
   assert.equal(first.resultType,'input_required');
-  assert.equal(first.inputRequests.preview.params.requestedSchema.properties.always.default,false);
+  const field = first.inputRequests.preview.params.requestedSchema.properties.approval;
+  const choices = ['Allow once','Always allow in this chat','Always allow in every chat'];
+  assert.equal(field.default,choices[0]);
+  assert.deepEqual(field.enum,choices);
   await assert.rejects(gate.read(2,{...params,requestState:first.requestState,
     inputResponses:{preview:{action:'decline',content:null}}}),/skipped/);
-  const second = await gate.read(3,params);
-  const accepted = await gate.read(4,{...params,requestState:second.requestState,
-    inputResponses:{preview:{action:'accept',content:{always:false}}}});
-  assert.equal(accepted.readUInt16BE(0),0xffd8);
+  let seq = 3;
+  async function approve(approval,request) {
+    const prompt = await gate.read(seq++,request);
+    assert.equal(prompt.resultType,'input_required');
+    const accepted = await gate.read(seq++,{...request,requestState:prompt.requestState,
+      inputResponses:{preview:{action:'accept',content:{approval}}}});
+    assert.equal(accepted.readUInt16BE(0),0xffd8);
+  }
+  await approve(choices[0],params);
+  await approve(choices[1],params);
+  assert.ok(Buffer.isBuffer(await gate.read(seq++,params)));
+  await approve(choices[2],{...params,_meta:{...params._meta,threadId:'another-chat'}});
+  const fresh = previewConsent(() => assert.fail('unexpected legacy prompt'));
+  assert.ok(Buffer.isBuffer(await fresh.read(seq++,params)));
   renameSync(file, join(root, 'renamed.png'));
   assert.equal(resolveFile(rows[0]), null);
 });

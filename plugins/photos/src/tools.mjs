@@ -24,7 +24,7 @@ const filters = {
 
 function tool(name, description, properties = {}, required = []) {
   return { name, description, inputSchema: { type: 'object', properties, required, additionalProperties: false },
-    annotations: { readOnlyHint: name !== 'request_photos_access', destructiveHint: false,
+    annotations: { readOnlyHint: !['request_photos_access','reset_preview_approvals'].includes(name), destructiveHint: false,
       idempotentHint: true, openWorldHint: false } };
 }
 
@@ -38,8 +38,9 @@ export const tools = [
     { ...filters, order: choice('Time order.', 'newest', 'oldest'), ...paging }),
   tool('read_photos', 'Read metadata and visible album memberships for exact IDs, in the given order. No image bytes or paths.',
     { ids: { type: 'array', items: id, minItems: 1, maxItems: 25, uniqueItems: true } }, ['ids']),
-  tool('read_image', 'Show one resized local JPEG after confirmation. Use an exact media ID. Respect a skipped preview. No downloads. Video posters depend on availability.',
+  tool('read_image', 'Show one requested local JPEG preview with one-time, chat or every-chat approval. Use an exact media ID. Respect a skipped preview. No downloads. Video posters depend on availability.',
     { id, max_size: integer('Maximum long edge in pixels. Defaults to 1024.', 128, 1600) }, ['id']),
+  tool('reset_preview_approvals', 'Only when asked, clear remembered Photos preview approvals for all chats on this computer. Restores asking for each preview. Does not access the photo library.'),
   tool('count_photos', 'Count all matching items by media type, optionally grouped by local calendar period. Limit and cursor page the nonempty periods only.',
     { ...filters, interval: choice('Default total.', 'total', 'year', 'month', 'day'), ...paging })
 ];

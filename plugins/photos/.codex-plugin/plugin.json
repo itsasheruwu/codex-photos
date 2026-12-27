@@ -1,6 +1,6 @@
 {
   "name": "photos",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Search your photo library by date, album or filename and bring a selected preview into Codex.",
   "author": { "name": "itsasheruwu", "url": "https://github.com/itsasheruwu" },
   "homepage": "https://github.com/itsasheruwu/codex-photos",
@@ -11,7 +11,7 @@
   "interface": {
     "displayName": "Photos for Codex",
     "shortDescription": "Find and preview photos on this computer",
-    "longDescription": "Search by date, album and filename, browse videos, and count photos over time. Search returns metadata. Request a preview to share a scaled image with the conversation. Photos reads the local library and never changes your originals.",
+    "longDescription": "Search by date, album and filename, browse videos, and count photos over time. Search returns metadata. Approve previews once, for this chat or for every chat on this computer. Photos reads the local library and never changes your originals.",
     "developerName": "itsasheruwu",
     "websiteURL": "https://github.com/itsasheruwu/codex-photos",
     "category": "Productivity",

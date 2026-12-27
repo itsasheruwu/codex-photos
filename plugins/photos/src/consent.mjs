@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PhotoError, withLibrary } from './library.mjs';
 import { runTool } from './tools.mjs';
+import { previewSettings, setEveryChat } from './preview-settings.mjs';
 
 // Keep raw paths, captions and identifiers out of the prompt. Use only library
 // values, never labels or permission decisions supplied as tool arguments.
@@ -36,19 +37,21 @@ function supportsForms(caps) {
   return record(e) && (record(e.form) || Object.keys(e).length === 0);
 }
 
+const choices = ['Allow once', 'Always allow in this chat', 'Always allow in every chat'];
+const [once, thisChat, everyChat] = choices;
+
 function confirm(result, thread) {
   const body = result?.content;
-  const accepted = result?.action === 'accept' && record(body) &&
-    (thread ? Object.keys(body).every(k => k === 'always') &&
-       (body.always === undefined || typeof body.always === 'boolean') :
-       body.show === true && Object.keys(body).length === 1);
-  if (!accepted) throw new PhotoError(skipped);
-  return Boolean(thread && body.always === true);
+  if (result?.action !== 'accept' || !record(body) || Object.keys(body).length !== 1)
+    throw new PhotoError(skipped);
+  if (!thread && Object.hasOwn(body,'show') && body.show === true) return once;
+  if (thread && Object.hasOwn(body,'approval') && choices.includes(body.approval)) return body.approval;
+  throw new PhotoError(skipped);
 }
 
 export function previewConsent(send, timeoutMs = 110_000) {
   const pending = new Map();
-  const allowed = new Set();
+  const allowed = new Map();
   let legacyForms = false;
 
   function take(key) {
@@ -59,13 +62,21 @@ export function previewConsent(send, timeoutMs = 110_000) {
     return p;
   }
   function expire(key) { take(key)?.resolve?.(null); }
-  function reset() {
+  function clearApprovals() {
     for (const key of pending.keys()) expire(key);
     allowed.clear();
+  }
+  function reset() {
+    clearApprovals();
     legacyForms = false;
   }
   return {
     reset,
+    revoke() {
+      clearApprovals();
+      setEveryChat(false);
+      return {reset:true};
+    },
     initialize(caps) { reset(); legacyForms = supportsForms(caps); },
     reply(msg) {
       if (pending.get(msg.id)?.resolve) take(msg.id).resolve(Object.hasOwn(msg,'error') ? null : msg.result);
@@ -84,7 +95,7 @@ export function previewConsent(send, timeoutMs = 110_000) {
       const thread = typeof key === 'string' && key.trim() && key.length <= 256 ? key : null;
       const read = lib => runTool(lib, 'read_image', args);
       const scope = JSON.stringify([thread,args.id,args.max_size ?? 1024]);
-      let item, answer;
+      let item, answer, revision;
       if (requestState !== undefined || inputResponses !== undefined) {
         // A modern retry must redeem one outstanding, unexpired request. Keep
         // the identity in this process and give the client only a random handle.
@@ -94,9 +105,16 @@ export function previewConsent(send, timeoutMs = 110_000) {
           throw new PhotoError(skipped);
         }
         item = p.item;
+        revision = p.revision;
         answer = inputResponses?.preview;
       } else {
-        if (thread && allowed.has(thread)) return withLibrary(read);
+        const state = previewSettings();
+        revision = state.revision;
+        if (thread && (state.everyChat || (allowed.has(thread) && allowed.get(thread) === revision))) {
+          const image = withLibrary(read);
+          if (previewSettings().revision !== revision) throw new PhotoError(skipped);
+          return image;
+        }
         if (pending.size >= 16 || [...pending.values()].some(p => p.callId === callId)) {
           throw new PhotoError('Another preview is awaiting confirmation.');
         }
@@ -104,13 +122,14 @@ export function previewConsent(send, timeoutMs = 110_000) {
         item = withLibrary(lib => describe(lib,args.id));
         const id = randomUUID();
         const properties = thread
-          ? {always:{type:'boolean',title:'Always allow previews in this chat',default:false}}
+          ? {approval:{type:'string',title:'Preview approval',enum:choices,default:once,
+              description:'Every chat applies on this computer until you ask Photos to reset preview approvals.'}}
           : {show:{type:'boolean',title:'Show this preview once',default:false}};
         const prompt = {method:'elicitation/create',params:{
-          mode:'form',message:item.message,requestedSchema:{type:'object',properties,required:thread ? [] : ['show']}
+          mode:'form',message:item.message,requestedSchema:{type:'object',properties,required:[thread ? 'approval' : 'show']}
         }};
         const timer = setTimeout(() => expire(id), timeoutMs).unref();
-        const entry = {callId,scope,item,timer,expires:Date.now()+timeoutMs};
+        const entry = {callId,scope,item,revision,timer,expires:Date.now()+timeoutMs};
         if (modern) {
           pending.set(id,entry);
           return {resultType:'input_required', inputRequests:{preview:prompt}, requestState:id};
@@ -121,14 +140,19 @@ export function previewConsent(send, timeoutMs = 110_000) {
         });
         if (Date.now() >= entry.expires) throw new PhotoError(skipped);
       }
-      const remember = confirm(answer,thread);
+      const choice = confirm(answer,thread);
+      if (previewSettings().revision !== revision) throw new PhotoError(skipped);
       const image = withLibrary(lib => {
         if (describe(lib,args.id).identity !== item.identity) {
           throw new PhotoError('Photo details changed. Please select the photo again.');
         }
         return read(lib);
       });
-      if (remember) allowed.add(thread);
+      if (choice === everyChat) setEveryChat(true,revision);
+      else {
+        if (previewSettings().revision !== revision) throw new PhotoError(skipped);
+        if (choice === thisChat) allowed.set(thread,revision);
+      }
       return image;
     }
   };

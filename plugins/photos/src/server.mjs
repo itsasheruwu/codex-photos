@@ -21,7 +21,8 @@ async function callTool(id, params) {
     validate(name, args);
     const countOnly = name === 'count_photos' && (!args.interval || args.interval === 'total') &&
       Object.keys(args).every(key => ['interval', 'date_field', 'limit'].includes(key));
-    const result = name === 'read_image' ? await consent.read(id, params)
+    const result = name === 'reset_preview_approvals' ? consent.revoke()
+      : name === 'read_image' ? await consent.read(id, params)
       : name === 'library_status' || name === 'request_photos_access'
       ? accessStatus(name === 'request_photos_access')
       : withLibrary(library => runTool(library, name, args), { countOnly });

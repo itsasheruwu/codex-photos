@@ -8,8 +8,7 @@
       "startup_timeout_sec": 15,
       "tool_timeout_sec": 240,
       "tools": {
-        "request_photos_access": { "approval_mode": "prompt" },
-        "read_image": { "approval_mode": "prompt" }
+        "request_photos_access": { "approval_mode": "prompt" }
       }
     }
   }
