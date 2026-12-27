@@ -131,7 +131,7 @@ test('PhotoKit snapshot supports repeat queries, keyword and caption search', t 
   assert.throws(() => lib.db.exec('DROP TABLE albums'),/readonly/i);
 });
 
-test('MCP stdio discovery, tool calls, errors, non-executing notifications, and JPEG output', {skip:process.platform==='win32'}, t => {
+test('MCP discovery and metadata work without elicitation, but previews fail closed', {skip:process.platform==='win32'}, t => {
   const {root} = setup(t);
   const plugin = join(import.meta.dirname, '..', 'plugins','photos');
   const {command, args} = JSON.parse(readFileSync(join(plugin,'.mcp.json'))).mcpServers.photos;
@@ -147,7 +147,8 @@ test('MCP stdio discovery, tool calls, errors, non-executing notifications, and 
   ].map(([method,params],i) => JSON.stringify({jsonrpc:'2.0',id:i+1,method,params}));
   messages.unshift('not json', JSON.stringify({jsonrpc:'2.0',method:'tools/call',params:{name:'count_photos'}}));
   const output = execFileSync(command,args,{cwd:plugin,env:{...process.env,PHOTOS_LIBRARY_PATH:root},
-    encoding:'utf8', input:messages.join('\n')+'\n'}).trim().split('\n').map(line => JSON.parse(line));
+    encoding:'utf8', input:messages.join('\n')+'\n'}).trim().split('\n').map(line => JSON.parse(line))
+    .sort((a,b) => (a.id ?? 0) - (b.id ?? 0));
   assert.equal(output.length,messages.length-1);
   assert.equal(output[0].error.code,-32700);
   assert.equal(output[1].result.protocolVersion,'2025-11-25');
@@ -159,9 +160,6 @@ test('MCP stdio discovery, tool calls, errors, non-executing notifications, and 
   assert.equal(output[7].result.isError,true);
   assert.equal(output[8].result.structuredContent.overall.total,3);
   assert.deepEqual(output[9].result,{});
-  if (process.platform === 'darwin') {
-    const image = output[10].result.content[0];
-    assert.equal(image.mimeType,'image/jpeg');
-    assert.equal(Buffer.from(image.data,'base64').readUInt16BE(0),0xffd8);
-  }
+  assert.equal(output[10].result.isError,true);
+  assert.ok(output[10].result.content.every(part => part.type === 'text'));
 });

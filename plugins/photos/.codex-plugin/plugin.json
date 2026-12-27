@@ -1,6 +1,6 @@
 {
   "name": "photos",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Search your photo library by date, album or filename and bring a selected preview into Codex.",
   "author": { "name": "itsasheruwu", "url": "https://github.com/itsasheruwu" },
   "homepage": "https://github.com/itsasheruwu/codex-photos",

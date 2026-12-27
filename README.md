@@ -43,7 +43,11 @@ Windows searches local files in Pictures. A compatible Microsoft Photos catalog 
 
 The plugin runs locally. **Results returned to Codex become part of the conversation**, including filenames, captions and any previews you request. For a total without individual details, ask for a count.
 
-- Search and album queries return metadata. A separate tool requests permission to show a resized JPEG preview.
+Before Photos shares a preview, Codex shows a confirmation with the filename and any available capture date, dimensions and favorite status. Accept to share one resized image. Declining, canceling or letting the prompt expire shares no image.
+
+Leave **Always allow previews in this chat** unchecked to review each image. Checking it lets Photos remember your choice for this chat until its server restarts. Without a chat ID, Photos only offers one-time approval. Clients without MCP confirmation forms can still search and count, but cannot request previews. Codex may also ask for tool approval according to your settings.
+
+- Search and album queries return metadata.
 - The plugin can’t change or delete your photos. It makes no cloud download requests, so an item may appear in search even when no preview is available.
 - On macOS, direct SQLite access is optional. Only set `PHOTOS_LIBRARY_PATH` if you want to read a specific accessible `.photoslibrary` package instead of using PhotoKit. This mode skips previews when it can’t verify the current edit.
 

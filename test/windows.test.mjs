@@ -4,6 +4,8 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { previewConsent } from '../plugins/photos/src/consent.mjs';
+import { clearSnapshot } from '../plugins/photos/src/library.mjs';
 import { openWindows, windowsPreview } from '../plugins/photos/src/windows.mjs';
 
 const line = file => [file, 300, 1700000000000, 1710000000000].join('\t');
@@ -75,7 +77,7 @@ test('Windows directory fallback uses stable IDs and revalidates files before pr
   assert.equal(library.resolveFile(rows[0]), null);
 });
 
-test('Windows PowerShell scans and decodes a real test image', { skip: process.platform !== 'win32' }, t => {
+test('Windows PowerShell scans and decodes a real test image', { skip: process.platform !== 'win32' }, async t => {
   const previous = process.env.PHOTOS_PICTURES_DIR;
   const root = temp(t, process.cwd());
   process.env.PHOTOS_PICTURES_DIR = root;
@@ -95,6 +97,28 @@ test('Windows PowerShell scans and decodes a real test image', { skip: process.p
   const jpeg = windowsPreview(file, 256);
   assert.equal(jpeg.readUInt16BE(0), 0xffd8);
   assert.equal(jpeg.readUInt16BE(jpeg.length - 2), 0xffd9);
+  // Keep all consent calls on the fixture, including catalog discovery.
+  const local = process.env.LOCALAPPDATA;
+  process.env.LOCALAPPDATA = root;
+  t.after(() => {
+    clearSnapshot();
+    if (local === undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA = local;
+  });
+  const gate = previewConsent(() => assert.fail('unexpected legacy prompt'));
+  const params = {arguments:{id:rows[0].id,max_size:256},_meta:{
+    threadId:'sample-chat', 'io.modelcontextprotocol/protocolVersion':'2026-07-28',
+    'io.modelcontextprotocol/clientCapabilities':{elicitation:{form:{}}}
+  }};
+  const first = await gate.read(1,params);
+  assert.equal(first.resultType,'input_required');
+  assert.equal(first.inputRequests.preview.params.requestedSchema.properties.always.default,false);
+  await assert.rejects(gate.read(2,{...params,requestState:first.requestState,
+    inputResponses:{preview:{action:'decline',content:null}}}),/skipped/);
+  const second = await gate.read(3,params);
+  const accepted = await gate.read(4,{...params,requestState:second.requestState,
+    inputResponses:{preview:{action:'accept',content:{always:false}}}});
+  assert.equal(accepted.readUInt16BE(0),0xffd8);
   renameSync(file, join(root, 'renamed.png'));
   assert.equal(resolveFile(rows[0]), null);
 });
