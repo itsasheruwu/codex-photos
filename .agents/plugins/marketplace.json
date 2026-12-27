@@ -1,0 +1,12 @@
+{
+  "name": "codex-photos",
+  "interface": { "displayName": "Photos for Codex" },
+  "plugins": [
+    {
+      "name": "photos",
+      "source": { "source": "local", "path": "./plugins/photos" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

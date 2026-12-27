@@ -1,0 +1,15 @@
+.DS_Store
+node_modules/
+dist/
+*.photoslibrary/
+*.sqlite*
+*.db
+*.log
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.mobileprovision
+*.dSYM/
+plugins/photos/bin/

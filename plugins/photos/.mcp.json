@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "photos": {
+      "command": "node",
+      "args": ["./src/server.mjs"],
+      "cwd": ".",
+      "env_vars": ["PHOTOS_LIBRARY_PATH", "PHOTOS_PICTURES_DIR", "LOCALAPPDATA", "USERPROFILE", "SystemRoot", "HOME"],
+      "startup_timeout_sec": 15,
+      "tool_timeout_sec": 120,
+      "tools": {
+        "request_photos_access": { "approval_mode": "prompt" },
+        "read_image": { "approval_mode": "prompt" }
+      }
+    }
+  }
+}
