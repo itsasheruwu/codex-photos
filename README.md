@@ -6,6 +6,14 @@
 
 That search finds photos taken in November that are marked as favorites today. You can also ask “Which day did I take the most videos last month?” or “List last week’s screenshots without opening them.” Search uses library metadata. It doesn’t scan the images for faces, objects or scenes.
 
+## Demo
+
+Watch Codex find a November favorite and ask before showing it in chat.
+
+https://github.com/user-attachments/assets/91561f46-2f58-4171-95c5-cc5eac306c6d
+
+*Animated macOS demo with sample data. The confirmation prompt may look different in your version of Codex.*
+
 ## Install
 
 You’ll need Git, Node.js 24 or newer, and a Codex CLI that supports `codex plugin`. There are no npm dependencies to install. Clone into a folder you plan to keep, since Codex uses it as a local marketplace.
